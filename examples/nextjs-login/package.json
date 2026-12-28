@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@ghostlink/prover-wasm": "workspace:*",
-    "@noble/curves": "^1.7.0",
+    "@noble/curves": "^2.5.1",
     "@types/node": "^22",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

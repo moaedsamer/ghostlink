@@ -16,7 +16,7 @@
     "@ghostlink/common": "workspace:*",
     "@ghostlink/prover-wasm": "workspace:*",
     "@ghostlink/sdk": "workspace:*",
-    "@noble/curves": "^1.7.0",
+    "@noble/curves": "^2.5.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

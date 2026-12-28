@@ -51,7 +51,7 @@
     "vectors": "tsx scripts/generate-vectors.ts"
   },
   "dependencies": {
-    "@noble/curves": "^1.7.0",
+    "@noble/curves": "^2.5.1",
     "@noble/hashes": "^1.6.0",
     "bs58": "^6.0.0",
     "poseidon-lite": "^0.3.0"

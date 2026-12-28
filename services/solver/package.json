@@ -25,7 +25,7 @@
   "dependencies": {
     "@ghostlink/common": "workspace:*",
     "@ghostlink/service-kit": "workspace:*",
-    "@noble/curves": "^1.7.0",
+    "@noble/curves": "^2.5.1",
     "@noble/hashes": "^1.6.0",
     "@solana/web3.js": "^1.95.0",
     "bs58": "^6.0.0"
