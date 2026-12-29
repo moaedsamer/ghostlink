@@ -22,7 +22,7 @@ export async function startCluster(options: ClusterOptions) {
     const call = JSON.parse(body) as { id: unknown; method: string; params?: any[] };
     await new Promise(resolve => setTimeout(resolve, options.latencyMs));
     const reply = (value: object) => response.end(JSON.stringify({ jsonrpc: "2.0", id: call.id, ...value }));
-    const config = (call.params ?? []).findLast(value => value && typeof value === "object" && !Array.isArray(value)) ?? {};
+    const config = [...(call.params ?? [])].reverse().find(value => value && typeof value === "object" && !Array.isArray(value)) ?? {};
     const slot = head(config.commitment ?? config.preflightCommitment ?? "finalized"), context = { slot };
     if (config.minContextSlot > slot) { refused++; return reply({ error: { code: -32016, message: "Minimum context slot has not been reached" } }); }
     switch (call.method) {

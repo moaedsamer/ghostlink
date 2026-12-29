@@ -100,7 +100,7 @@ it("never prints key material or the parser's view of a damaged keypair", async 
   expect(parse.output).toMatch(/GHOSTLINK_RELAYER_KEYPAIR: .*damaged\.json is not a valid Solana keypair file .*its contents are not shown/);
   expect(parse.output).not.toContain("S3CRET");
   // A well-formed array whose public half does not match: the secret half must not be echoed either.
-  const real = Keypair.generate().secretKey, mismatched = Array.from(real); mismatched[40] ^= 1;
+  const real = Keypair.generate().secretKey, mismatched = Array.from(real); mismatched[40] = (mismatched[40] ?? 0) ^ 1;
   const swapped = join(w.dir, "mismatched.json"); writeFileSync(swapped, JSON.stringify(mismatched));
   const wrong = await w.start({ GHOSTLINK_RELAYER_KEYPAIR: swapped });
   expect(wrong.output).toMatch(/is not a valid Solana keypair file/);

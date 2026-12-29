@@ -102,7 +102,7 @@ it.each(["missing", "owner", "executable", "truncated", "discriminator", "index"
     if (variant === "owner") a.owner = SystemProgram.programId;
     if (variant === "executable") a.executable = true;
     if (variant === "truncated") a.data = a.data.subarray(0, -1);
-    if (variant === "discriminator") a.data[0] ^= 1;
+    if (variant === "discriminator") a.data[0] = (a.data[0] ?? 0) ^ 1;
     if (variant === "index") a.data.writeBigUInt64LE(1n << 50n, 8);
     if (variant === "cursor") a.data[rootsOffset + 32 * ROOT_HISTORY_SIZE] = 1;
     if (variant === "field") a.data.fill(255, rootsOffset, rootsOffset + 32);

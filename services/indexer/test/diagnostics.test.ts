@@ -38,7 +38,7 @@ async function fixture() {
     INDEXER_STATE_ID: stateId, RPC_URL: `http://127.0.0.1:${address.port}`, PORT: String(free.port), POLL_MS: "30000" };
   /** Starts dist/index.js and returns everything it printed once it exits (or once it is listening). */
   async function start(change: Record<string, string | undefined>) {
-    const merged = { ...env, ...change };
+    const merged: Record<string, string | undefined> = { ...env, ...change };
     for (const [name, value] of Object.entries(merged)) if (value === undefined) delete merged[name];
     const child = spawn(process.execPath, [join(process.cwd(), "dist/index.js")], { env: merged as Record<string, string>, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";

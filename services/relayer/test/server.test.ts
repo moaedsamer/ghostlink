@@ -61,7 +61,7 @@ async function withServer(deps: Partial<RelayerDeps> & { dailyBudgetLamports?: b
 }
 async function spent(base: string, server: ReturnType<typeof buildServer>) {
   await server.operations.refresh();
-  return (await (await fetch(`${base}/health`)).json()).spentLamports24h;
+  return (await (await fetch(`${base}/health`)).json() as { spentLamports24h: string }).spentLamports24h;
 }
 function post(base: string, path: string, body: unknown) {
   return fetch(`${base}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -106,7 +106,7 @@ function sweepable(connection: ReturnType<typeof rpc>) {
 describe("relayer fee and creation boundary", () => {
   it("reports unhealthy once its journal cannot be used", async () => {
     await withServer({}, async (base, server, path) => {
-      const health = async () => { const r = await fetch(`${base}/health`); return [r.status, (await r.json()).ok]; };
+      const health = async () => { const r = await fetch(`${base}/health`); return [r.status, (await r.json() as { ok: boolean }).ok]; };
       expect(await health()).toEqual([200, true]);
       const other = new DatabaseSync(path); // SQLite abandons the transaction by itself, as it does on a full or failing disk.
       try { other.exec("CREATE TRIGGER fault BEFORE UPDATE ON metadata BEGIN SELECT RAISE(ROLLBACK, 'disk'); END"); await server.operations.refresh(); }
@@ -135,7 +135,7 @@ describe("relayer fee and creation boundary", () => {
       let client = 0; // Each request from its own address, so only the wallet and holding quotas can refuse it.
       const attempt = async (path: string, body: object, from = `198.51.100.${++client}`) => {
         const r = await fetch(`${base}/${path}`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": from }, body: JSON.stringify(body) });
-        return [r.status, (await r.json()).code];
+        return [r.status, (await r.json() as { code?: string }).code];
       };
       const wallet = Keypair.generate(), key = createPrivateKey({ format: "der", type: "pkcs8", key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), wallet.secretKey.subarray(0, 32)]) });
       const registration = (message = randomBytes(80), signature = sign(null, message, key)) => ({ walletPubkey: wallet.publicKey.toBase58(),
@@ -162,7 +162,7 @@ describe("relayer fee and creation boundary", () => {
     const connection = rpc();
     connection.sendRawTransaction.mockRejectedValue(new Error("reply lost"));
     await withServer({ connection: connection as unknown as Connection }, async (base, server) => {
-      const attempt = async (path: string, body: object) => { const r = await post(base, path, body); return [r.status, (await r.json()).code]; };
+      const attempt = async (path: string, body: object) => { const r = await post(base, path, body); return [r.status, (await r.json() as { code?: string }).code]; };
       const again = (body: object) => ({ ...body, requestIdHex: randomBytes(32).toString("hex") });
       const first = again(opening());
       expect(await attempt("open-session", first)).toEqual([202, undefined]);
@@ -181,7 +181,7 @@ describe("relayer fee and creation boundary", () => {
     const connection = rpc(), w = sweepable(connection);
     connection.sendRawTransaction.mockRejectedValue(new Error("reply lost"));
     await withServer({ connection: connection as unknown as Connection }, async (base, server) => {
-      const attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json()).code]; };
+      const attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json() as { code?: string }).code]; };
       const source = w.source(), first = w.sweep([source]), { pocket } = first;
       expect(await attempt(first)).toEqual([202, undefined]);
       const charged = await spent(base, server);
@@ -200,7 +200,7 @@ describe("relayer fee and creation boundary", () => {
   it("counts nothing against a pocket for requests whose proof the program refuses", async () => {
     const connection = rpc(), w = sweepable(connection);
     await withServer({ connection: connection as unknown as Connection, limits: { dailyRepeats: 1 } }, async (base, server) => {
-      const { pocket } = w.sweep([]), attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json()).code]; };
+      const { pocket } = w.sweep([]), attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json() as { code?: string }).code]; };
       connection.failSimulation({ InstructionError: [1, "Custom"] });
       for (let i = 0; i < 4; i++) {
         for (const body of [ownerAction("revoke", { pocket }), ownerAction("cancel", { pocket }), w.sweep([w.source()])]) expect(await attempt(body)).toEqual([422, "simulation_failed"]);
@@ -212,7 +212,7 @@ describe("relayer fee and creation boundary", () => {
   it("keeps revoke and cancel available to a pocket whose sweeps have used up their day", async () => {
     const connection = rpc(), w = sweepable(connection);
     await withServer({ connection: connection as unknown as Connection, limits: { dailyRepeats: 3, pocketSweepRent: 2_100_000n } }, async base => {
-      const { pocket } = w.sweep([]), attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json()).code]; };
+      const { pocket } = w.sweep([]), attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json() as { code?: string }).code]; };
       expect(await attempt(w.sweep([w.source()]))).toEqual([200, undefined]);
       expect(await attempt(w.sweep([w.source()]))).toEqual([429, "rate_limited"]); // No rent left for a second new home account.
       const source = w.source(1n, undefined, true); // Its home account exists, so each sweep with a new proof costs only the fee.
@@ -226,7 +226,7 @@ describe("relayer fee and creation boundary", () => {
     const connection = rpc(), w = sweepable(connection);
     await withServer({ connection: connection as unknown as Connection }, async (base, server) => {
       expect((await post(base, "owner-action", w.sweep([w.source()]))).status).toBe(200);
-      const { slot } = await (await post(base, "owner-action", ownerAction("revoke"))).json();
+      const { slot } = await (await post(base, "owner-action", ownerAction("revoke"))).json() as { slot: number };
       expect(slot).toBeGreaterThan(server.operations.minimumSlot);
       connection.getLatestBlockhashAndContext.mockClear();
       expect((await post(base, "owner-action", w.sweep([w.source()]))).status).toBe(200);
@@ -238,18 +238,18 @@ describe("relayer fee and creation boundary", () => {
     await withServer({ limits: { dailySnapshots: 2 } }, async base => {
       for (let i = 0; i < 2; i++) expect((await post(base, "snapshot", snapshot())).status).toBe(200);
       const refused = await post(base, "snapshot", snapshot());
-      expect([refused.status, (await refused.json()).code]).toEqual([503, "budget_exhausted"]);
+      expect([refused.status, (await refused.json() as { code?: string }).code]).toEqual([503, "budget_exhausted"]);
       expect((await post(base, "open-session", opening())).status).toBe(200);
     });
   });
   it("refuses more sweep pairs than one transaction holds and names the real maximum", async () => {
     const connection = rpc(), w = sweepable(connection);
     await withServer({ connection: connection as unknown as Connection }, async (base, server) => {
-      const attempt = async (pairs: object[]) => { const r = await post(base, "owner-action", w.sweep(pairs)); return { status: r.status, ...(await r.json()) }; };
+      const attempt = async (pairs: object[]) => { const r = await post(base, "owner-action", w.sweep(pairs)); return { status: r.status, ...(await r.json() as { code?: string; error?: string }) }; };
       const many = Array.from({ length: 6 }, () => w.source()); // Every pair needs its own new home account.
       const refused = await attempt(many);
       expect(refused).toMatchObject({ status: 400, code: "bad_request", error: expect.stringMatching(/^only the first \d+ of 6 token pairs fit/) });
-      const maximum = Number(/first (\d+)/.exec(refused.error)![1]);
+      const maximum = Number(/first (\d+)/.exec(refused.error ?? "")![1]);
       expect(await spent(base, server)).toBe("0"); expect(connection.sendRawTransaction).not.toHaveBeenCalled();
       expect((await attempt(many.slice(0, maximum + 1))).status).toBe(400);
       expect((await attempt(many.slice(0, maximum))).status).toBe(200);
@@ -267,7 +267,7 @@ describe("relayer fee and creation boundary", () => {
     const connection = rpc(), w = sweepable(connection);
     await withServer({ connection: connection as unknown as Connection }, async base => {
       const mint = Keypair.generate().publicKey, good = w.source(5n, mint), gone = { source: Keypair.generate().publicKey.toBase58() }, empty = w.source(0n);
-      const body = w.sweep([gone, good, empty]), response = await post(base, "owner-action", body), receipt = await response.json();
+      const body = w.sweep([gone, good, empty]), response = await post(base, "owner-action", body), receipt = await response.json() as { requestIdHex: string; tokenPairs: unknown[] };
       expect(response.status, JSON.stringify(receipt)).toBe(200);
       expect(receipt.tokenPairs).toEqual([{ ...gone, skipped: "closed" }, { ...good, mint: mint.toBase58(), destination: ataAddress(w.home, mint).toBase58() },
         { ...empty, mint: expect.any(String), skipped: "empty" }]);
@@ -276,11 +276,11 @@ describe("relayer fee and creation boundary", () => {
       expect(instructions[2]!.keys.slice(6).map(k => k.pubkey.toBase58())).toEqual([good.source, ataAddress(w.home, mint).toBase58()]);
       // An owner proof is only good until a time, and the instruction carries it.
       expect(instructions[2]!.data.readBigInt64LE(8 + 1 + 288)).toBe(1_800_001_800n);
-      expect((await (await fetch(`${base}/submissions/${receipt.requestIdHex}`)).json()).tokenPairs).toEqual(receipt.tokenPairs);
+      expect((await (await fetch(`${base}/submissions/${receipt.requestIdHex}`)).json() as { tokenPairs: unknown[] }).tokenPairs).toEqual(receipt.tokenPairs);
       // After a lost reply the swept account is gone. The same request still says where its tokens went,
       // which is how a client tells it from an address that never held anything.
       w.close(good);
-      expect((await (await post(base, "owner-action", body)).json()).tokenPairs).toEqual(receipt.tokenPairs);
+      expect((await (await post(base, "owner-action", body)).json() as { tokenPairs: unknown[] }).tokenPairs).toEqual(receipt.tokenPairs);
       expect(connection.sendRawTransaction).toHaveBeenCalledTimes(1);
       for (const validUntil of [undefined, 1_800_001_800, "-1", "1.5", String(1n << 63n)]) {
         expect((await post(base, "owner-action", { ...w.sweep([good]), validUntil })).status, String(validUntil)).toBe(400);
@@ -292,7 +292,7 @@ describe("relayer fee and creation boundary", () => {
     await withServer({ connection: connection as unknown as Connection }, async (base, server) => {
       const a = w.source(1n, undefined, true), b = w.source(1n, undefined, true), first = w.sweep([a]);
       const again = (tokenPairs: object[], extra: object = {}) => ({ ...first, requestIdHex: randomBytes(32).toString("hex"), tokenPairs, ...extra });
-      const attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json()).code]; };
+      const attempt = async (body: object) => { const r = await post(base, "owner-action", body); return [r.status, (await r.json() as { code?: string }).code]; };
       expect(await attempt(first)).toEqual([200, undefined]);
       expect(await spent(base, server)).toBe("10000");
       expect(await attempt(first)).toEqual([200, undefined]); // Its own ID: the saved receipt.
@@ -312,7 +312,7 @@ describe("relayer fee and creation boundary", () => {
     const connection = rpc(), w = sweepable(connection);
     await withServer({ connection: connection as unknown as Connection, dailyBudgetLamports: 100_000_000n,
       limits: { ownerReserve: 20_000_000n, sweepRentBudget: 5_000_000n } }, async (base) => {
-      const attempt = async (pairs: object[]) => { const r = await post(base, "owner-action", w.sweep(pairs)); return [r.status, (await r.json()).code]; };
+      const attempt = async (pairs: object[]) => { const r = await post(base, "owner-action", w.sweep(pairs)); return [r.status, (await r.json() as { code?: string }).code]; };
       expect(await attempt([w.source(), w.source()])).toEqual([200, undefined]); // 4,078,560 lamports of rent.
       expect(await attempt([w.source()])).toEqual([503, "budget_exhausted"]);
       expect(await attempt([w.source(0n)])).toEqual([200, undefined]); // Empty: left out, so no rent.
@@ -327,15 +327,15 @@ describe("relayer fee and creation boundary", () => {
       expect((await post(base, "open-session", opening())).status).toBe(200);
       await server.operations.refresh();
       const ready = await fetch(`${base}/ready`);
-      expect([ready.status, (await ready.json()).ownerActionsOnly]).toEqual([200, true]); // A proxy must keep routing owner actions here.
+      expect([ready.status, (await ready.json() as { ownerActionsOnly: boolean }).ownerActionsOnly]).toEqual([200, true]); // A proxy must keep routing owner actions here.
       for (const [path, body] of [["open-session", { ...opening(), appIdHex: "04".repeat(32) }], ["snapshot", snapshot()],
         ["owner-action", ownerAction("propose", { changeHex: "00".repeat(33) })]] as const) {
         const refused = await post(base, path, body);
-        expect([refused.status, (await refused.json()).code], path).toEqual([503, "budget_exhausted"]);
+        expect([refused.status, (await refused.json() as { code?: string }).code], path).toEqual([503, "budget_exhausted"]);
       }
       for (const action of ["revoke", "cancel"]) expect((await post(base, "owner-action", ownerAction(action))).status, action).toBe(200);
       expect(await spent(base, server)).toBe("30030000");
-      const metrics = await (await fetch(`${base}/health`)).json();
+      const metrics = await (await fetch(`${base}/health`)).json() as { ownerReserveLamports: string };
       expect(metrics.ownerReserveLamports).toBe("40000000");
     });
   });
@@ -365,13 +365,13 @@ describe("relayer fee and creation boundary", () => {
     const connection = rpc();
     await withServer({ connection: connection as unknown as Connection }, async (base, server) => {
       const body = snapshot();
-      const first = await (await post(base, "snapshot", body)).json();
+      const first = await (await post(base, "snapshot", body)).json() as { signature: string };
       connection.getBalanceAndContext.mockResolvedValue({ context: { slot: 100 }, value: 1 });
       await server.operations.refresh();
       expect((await fetch(`${base}/ready`)).status).toBe(503);
       expect((await post(base, "snapshot", snapshot())).status).toBe(503);
       expect((await post(base, "snapshot", body)).status).toBe(200);
-      expect((await (await fetch(`${base}/submissions/${body.requestIdHex}`)).json()).signature).toBe(first.signature);
+      expect((await (await fetch(`${base}/submissions/${body.requestIdHex}`)).json() as { signature: string }).signature).toBe(first.signature);
       expect(connection.sendRawTransaction).toHaveBeenCalledTimes(1);
     });
   });
@@ -592,7 +592,7 @@ describe("relayer fee and creation boundary", () => {
     const connection = rpc(1_000_000_000, 100_000n);
     await withServer({ connection: connection as unknown as Connection, maxSnapshotFeeLamports: 100_000n, allowedDomainHashes: new Set() },
       async (base, server) => {
-        const body = async (response: Response) => ({ status: response.status, ...(await response.json()) });
+        const body = async (response: Response) => ({ status: response.status, ...(await response.json() as Record<string, unknown>) });
         expect(await body(await post(base, "snapshot", null))).toEqual({ status: 400, error: "expected a JSON object", code: "bad_request" });
         expect(await body(await post(base, "open-session", { ...opening(), requestIdHex: randomBytes(32).toString("hex") })))
           .toEqual({ status: 403, error: "this relayer only creates pockets for its partner apps", code: "partner_only" });

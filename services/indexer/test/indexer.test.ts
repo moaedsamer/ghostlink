@@ -223,7 +223,7 @@ describe("indexer store", () => {
         expect((await fetch(`${base}/leaves/registry?limit=${limit}`)).status).toBe(400);
       }
       const response = await fetch(`${base}/leaves/registry?limit=10000`);
-      expect((await response.json()).leaves).toHaveLength(5000);
+      expect((await response.json() as { leaves: unknown[] }).leaves).toHaveLength(5000);
     });
   });
 

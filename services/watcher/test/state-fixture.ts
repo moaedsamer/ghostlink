@@ -2,13 +2,13 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Keypair, Connection } from "@solana/web3.js";
+import { Keypair, Connection, type TransactionError } from "@solana/web3.js";
 import { POCKET, eventDisc, frameAsProgramLogs } from "@ghostlink/service-kit";
 import { vi } from "vitest";
 import { WatcherState, type WatchScope } from "../src/state.js";
 import { Watcher, type WatcherOptions, type Notifier } from "../src/index.js";
 import { confirmed, propose } from "./transaction-fixture.js";
-export const info = (signature: string, slot = 1, err: unknown = null) => ({ signature, slot, err, memo: null, blockTime: 0 });
+export const info = (signature: string, slot = 1, err: TransactionError | null = null) => ({ signature, slot, err, memo: null, blockTime: 0 });
 export const pocket = Keypair.generate().publicKey;
 const u64 = (n: bigint) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(n); return b; };
 /** The log of a proposal: change `id`, executable at `at`. */

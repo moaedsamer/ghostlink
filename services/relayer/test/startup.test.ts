@@ -112,7 +112,7 @@ it("reserves part of the budget for owner actions by default and refuses limits 
   expect(await (await fetch(`http://127.0.0.1:${w.env.PORT}/health`)).json()).toMatchObject({ pocketSweepRentLamports: "3000000", pocketActionsPerDay: 7, snapshotsPerDay: 0 });
   await set.stop();
   for (const extra of [{ RELAYER_OWNER_RESERVE_LAMPORTS: "2000000001" }, { RELAYER_OWNER_RESERVE_LAMPORTS: "10", RELAYER_SWEEP_RENT_BUDGET_LAMPORTS: "10" },
-    { RELAYER_POCKET_SWEEP_RENT_LAMPORTS: "100000001" }, { RELAYER_POCKET_ACTIONS_PER_DAY: "0" }, { RELAYER_SNAPSHOTS_PER_DAY: "9001" }]) {
+    { RELAYER_POCKET_SWEEP_RENT_LAMPORTS: "100000001" }, { RELAYER_POCKET_ACTIONS_PER_DAY: "0" }, { RELAYER_SNAPSHOTS_PER_DAY: "9001" }] as Record<string, string>[]) {
     const refused = await start(extra);
     expect(refused.code).toBe(1); expect(refused.output).toContain(Object.keys(extra).at(-1)!);
   }

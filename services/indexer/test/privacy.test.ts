@@ -17,14 +17,14 @@ it("keeps provider diagnostics out of public polling status and retains the curs
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   const address = server.address(); if (!address || typeof address === "string") throw new Error();
   try {
-    const health = await (await fetch(`http://127.0.0.1:${address.port}/health`)).json();
+    const health = await (await fetch(`http://127.0.0.1:${address.port}/health`)).json() as { ok: boolean };
     expect(health.ok).toBe(false);
     expect(JSON.stringify(health)).not.toContain(marker);
     expect(JSON.stringify(poller.status)).not.toContain(marker);
     expect(store.cursors.get(REGISTRY.toBase58())).toBe("existing-cursor");
     connection.getSignaturesForAddress.mockResolvedValue([{ signature: "existing-cursor", slot: 1, err: null }]);
     await poller.tick();
-    expect((await (await fetch(`http://127.0.0.1:${address.port}/health`)).json()).ok).toBe(true);
+    expect((await (await fetch(`http://127.0.0.1:${address.port}/health`)).json() as { ok: boolean }).ok).toBe(true);
     expect(poller.status.lastError).toBeNull();
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });

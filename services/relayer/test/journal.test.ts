@@ -51,7 +51,7 @@ function expired(base: ReturnType<typeof world>["chain"], finalizedHeight: numbe
     getFirstAvailableBlock: vi.fn(async () => 50) };
   return chain;
 }
-const transactionHistory = (packet: Awaited<ReturnType<ReturnType<typeof world>["make"]>>) => {
+const transactionHistory = (packet: Pick<RelayerPacket, "rawBase64">) => {
   const tx = Transaction.from(Buffer.from(packet.rawBase64, "base64"));
   return { slot: 60, transaction: { message: tx.compileMessage(), signatures: tx.signatures.map(s => bs58.encode(s.signature!)) },
     meta: { err: null, fee: 10000 } };
