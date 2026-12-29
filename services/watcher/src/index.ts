@@ -22,6 +22,7 @@
  *   RPC_ENDPOINTS_PATH — private approved endpoint file; overrides RPC_URL
  *   WATCHER_GENESIS_HASH — independently approved chain identity (required by entry point)
  *   NOTIFY_WEBHOOK — optional URL that receives JSON notifications
+ *   NOTIFY_WEBHOOK_SECRET — optional HMAC-SHA256 signing secret (at least 32 bytes) for webhook requests
  *   LARGE_FILL_USD_E6 — threshold for large-fill alerts (default $100)
  *   GHOSTLINK_WATCHER_KEYPAIR — optional fee payer; enables the crank
  *   WATCHER_STATE_PATH / WATCHER_STATE_KEY_PATH — durable scoped queue and raw 32-byte encryption key (required)
@@ -34,7 +35,7 @@
  *   WATCHER_LOG_OVERRIDES_PATH — optional JSON file of complete logs for transactions no provider returns whole
  */
 import "./preflight.js"; // First: reports a bad GHOSTLINK_DEPLOYMENT before service-kit loads it.
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
@@ -63,10 +64,28 @@ export class ConsoleNotifier implements Notifier {
   }
 }
 
+export const MIN_WEBHOOK_SECRET_BYTES = 32;
+
+export interface WebhookNotifierOptions {
+  /** Shared HMAC-SHA256 signing secret (at least 32 bytes). */
+  secret?: string;
+  /** Clock returning unix seconds for `X-GhostLink-Timestamp` (defaults to current time). */
+  now?: () => number;
+}
+
+/** Signs `${timestamp}.${payload}` with HMAC-SHA256 and formats the `v1=<hex>` header value. */
+export function signWebhookPayload(secret: string | Uint8Array, timestamp: string, payload: string): string {
+  return `v1=${createHmac("sha256", secret).update(`${timestamp}.${payload}`).digest("hex")}`;
+}
+
 export class WebhookNotifier implements Notifier {
+  private readonly secret?: Buffer;
+  private readonly now: () => number;
+
   constructor(
     private readonly url: string,
     private readonly fetchFn: typeof fetch = fetch,
+    options: WebhookNotifierOptions = {},
   ) {
     let endpoint: URL;
     try { endpoint = new URL(url); } catch { throw new Error("invalid notification endpoint"); }
@@ -74,14 +93,32 @@ export class WebhookNotifier implements Notifier {
       !(endpoint.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)))) {
       throw new Error("notification endpoint requires HTTPS or loopback HTTP without userinfo or fragments");
     }
+    if (options.secret !== undefined) {
+      const secretBytes = Buffer.from(options.secret, "utf8");
+      if (secretBytes.length < MIN_WEBHOOK_SECRET_BYTES) {
+        throw new Error(`webhook signing secret must be at least ${MIN_WEBHOOK_SECRET_BYTES} bytes`);
+      }
+      this.secret = secretBytes;
+    }
+    this.now = options.now ?? (() => Math.floor(Date.now() / 1000));
   }
 
   async notify(subject: string, body: Record<string, unknown>): Promise<void> {
+    const payload = JSON.stringify({ ...body, subject });
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    if (typeof body.eventId === "string" && body.eventId.length > 0) {
+      headers["X-GhostLink-Delivery"] = body.eventId;
+    }
+    if (this.secret) {
+      const timestamp = String(this.now());
+      headers["X-GhostLink-Timestamp"] = timestamp;
+      headers["X-GhostLink-Signature"] = signWebhookPayload(this.secret, timestamp, payload);
+    }
     try {
       const res = await this.fetchFn(this.url, {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...body, subject }),
+        headers,
+        body: payload,
         signal: AbortSignal.timeout(15_000),
         redirect: "error",
       });
@@ -486,10 +523,16 @@ async function main() {
   const server = createServer();
   try {
     await probeRpc(rpc, "WATCHER_GENESIS_HASH");
+    const webhookSecret = env.NOTIFY_WEBHOOK_SECRET || undefined;
+    if (webhookSecret !== undefined && Buffer.byteLength(webhookSecret, "utf8") < MIN_WEBHOOK_SECRET_BYTES) {
+      // Never echo the configured secret in startup diagnostics.
+      throw new StartupError(`NOTIFY_WEBHOOK_SECRET: must be at least ${MIN_WEBHOOK_SECRET_BYTES} bytes`);
+    }
     let notifier: Notifier = new ConsoleNotifier();
     if (env.NOTIFY_WEBHOOK) {
       // The endpoint can carry a credential in its path or query: the reason is shown, never the URL.
-      try { notifier = new WebhookNotifier(env.NOTIFY_WEBHOOK); } catch (error) { throw new StartupError(`NOTIFY_WEBHOOK: ${(error as Error).message}`); }
+      try { notifier = new WebhookNotifier(env.NOTIFY_WEBHOOK, fetch, webhookSecret ? { secret: webhookSecret } : {}); }
+      catch (error) { throw new StartupError(`NOTIFY_WEBHOOK: ${(error as Error).message}`); }
     }
     const thresholdText = env.LARGE_FILL_USD_E6 ?? "100000000";
     if (!/^(0|[1-9][0-9]{0,19})$/.test(thresholdText) || BigInt(thresholdText) > 0xffffffffffffffffn) throw new StartupError("LARGE_FILL_USD_E6 must be a whole number of micro-dollars");

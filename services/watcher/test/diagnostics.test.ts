@@ -31,7 +31,7 @@ async function fixture() {
   cleanup.push(() => new Promise<void>(resolve => { rpc.closeAllConnections(); rpc.close(() => resolve()); }));
   const address = rpc.address(); if (!address || typeof address === "string") throw new Error("RPC port unavailable");
   const base: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter(([name, value]) =>
-    value !== undefined && !/^(WATCHER_|NOTIFY_WEBHOOK$|LARGE_FILL_USD_E6$|RPC_|GHOSTLINK_|PORT$)/.test(name)) as [string, string][]);
+    value !== undefined && !/^(WATCHER_|NOTIFY_WEBHOOK(_SECRET)?$|LARGE_FILL_USD_E6$|RPC_|GHOSTLINK_|PORT$)/.test(name)) as [string, string][]);
   async function run(script: string, change: Record<string, string | undefined>, args: string[] = []) {
     const env: Record<string, string | undefined> = { ...base, ...change };
     for (const [name, value] of Object.entries(env)) if (value === undefined) delete env[name];
@@ -100,6 +100,10 @@ it("never prints key material, a damaged keypair or webhook credentials", async 
   const webhook = await w.start({ NOTIFY_WEBHOOK: "https://alerts:S3CRET-TOKEN@hooks.example/notify" });
   expect(webhook.output).toMatch(/NOTIFY_WEBHOOK: notification endpoint requires HTTPS or loopback HTTP without userinfo/);
   expect(webhook.output).not.toContain("S3CRET");
+  const shortWebhookSecret = await w.start({ NOTIFY_WEBHOOK_SECRET: "S3CRET-TOO-SHORT" });
+  expect(shortWebhookSecret.code).toBe(1);
+  expect(shortWebhookSecret.output).toMatch(/NOTIFY_WEBHOOK_SECRET: must be at least 32 bytes/);
+  expect(shortWebhookSecret.output).not.toContain("S3CRET");
   const shortKey = join(w.dir, "short-key"); writeFileSync(shortKey, "S3CRET-STATE-KEY");
   const key = await w.start({ WATCHER_STATE_KEY_PATH: shortKey });
   expect(key.output).toMatch(/WATCHER_STATE_KEY_PATH: .* must hold exactly 32 raw key bytes/);
