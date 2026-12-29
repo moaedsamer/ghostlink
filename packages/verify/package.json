@@ -48,7 +48,7 @@
   "scripts": {
     "build": "node scripts/embed-key.mjs && tsc -p tsconfig.json",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit"
   },
   "dependencies": {
     "@ghostlink/common": "workspace:*",

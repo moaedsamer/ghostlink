@@ -146,7 +146,7 @@ describe.skipIf(!built)("verifyLogin", () => {
     expect((await verifyLogin({ ...base(), expect: { pocket } })).ok).toBe(false);
     expect((await verifyLogin({ ...request, expect: { pocket } })).ok).toBe(true);
     const deployment = developmentSessionDeployment();
-    deployment.pocketProgram[0] ^= 1;
+    deployment.pocketProgram[0] = (deployment.pocketProgram[0] ?? 0) ^ 1;
     expect((await verifyLogin({ ...request, expect: { pocket: { ...pocket, deployment } } })).ok).toBe(false);
     expect((await verifyLogin({ ...request, expect: { pocket: { ...pocket, policy: { ...policy, dailyCapUsdE6: policy.dailyCapUsdE6 + 1n } } } })).ok).toBe(false);
     // The fixture authorizes a pocket that was never revoked; a revoke raises the epoch and retires it.

@@ -19,7 +19,7 @@ describe("V2 pocket authorization context", () => {
     expect(pocketAuthorizationContext(policy(), 1)).not.toBe(expected);
     for (const key of ["pocketProgram", "registryProgram", "censusProgram"] as const) {
       const d = developmentSessionDeployment();
-      d[key][0] ^= 1;
+      d[key][0] = (d[key][0] ?? 0) ^ 1;
       expect(pocketAuthorizationContext(policy(), 0, d)).not.toBe(expected);
     }
     // Mutable caller state must not poison the default deployment.
