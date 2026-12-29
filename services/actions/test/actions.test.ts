@@ -63,7 +63,7 @@ describe("Actions deposit boundary", () => {
       expect(f.connection.getMultipleAccountsInfoAndContext).not.toHaveBeenCalled();
       server.operations.drain();
       expect((await fetch(`${base}/ready`)).status).toBe(503);
-      expect((await (await fetch(`${base}/actions/fund/${appIdHex}`)).json()).disabled).toBe(true);
+      expect((await (await fetch(`${base}/actions/fund/${appIdHex}`)).json() as { disabled: boolean }).disabled).toBe(true);
       expect((await post(base)).status).toBe(503);
     }, f);
   });
@@ -75,7 +75,7 @@ describe("Actions deposit boundary", () => {
     f.connection.getLatestBlockhashAndContext.mockResolvedValue({ context: { slot: 101 }, value: { blockhash: genesisHash, lastValidBlockHeight: 1000 } });
     await withServer(async base => {
       const refused = await post(base, splQuery);
-      expect([refused.status, (await refused.json()).message]).toEqual([400, "initialized classic SPL mint required; Token-2022 is unsupported"]);
+      expect([refused.status, (await refused.json() as { message: string }).message]).toEqual([400, "initialized classic SPL mint required; Token-2022 is unsupported"]);
       huge.data = huge.data.subarray(0, 82); expect((await post(base, splQuery)).status).toBe(200);
     }, f);
     for (const [, config] of read.mock.calls) expect(config.dataSlice.length).toBeLessThan(4000);
@@ -113,7 +113,7 @@ describe("Actions deposit boundary", () => {
       f.state.pocket = info(POCKET, original.data.subarray(0, 40)); expect((await post(base)).status).toBe(400);
       f.state.pocket = original;
       const response = await post(base, "amount=1.000000001&destination=ignored"); expect(response.status).toBe(200);
-      const tx = Transaction.from(Buffer.from((await response.json()).transaction, "base64"));
+      const tx = Transaction.from(Buffer.from((await response.json() as { transaction: string }).transaction, "base64"));
       expect(tx.instructions).toHaveLength(1); expect(tx.instructions[0]!.programId.equals(SystemProgram.programId)).toBe(true);
       expect(tx.instructions[0]!.keys.map(k => k.pubkey.toBase58())).toEqual([user.toBase58(), pocket.toBase58()]);
       expect(tx.instructions[0]!.data.readBigUInt64LE(4)).toBe(1_000_000_001n);
@@ -125,7 +125,7 @@ describe("Actions deposit boundary", () => {
     await withServer(async base => {
       f.state.destination = null;
       const result = await post(base, splQuery); expect(result.status).toBe(200);
-      const tx = Transaction.from(Buffer.from((await result.json()).transaction, "base64"));
+      const tx = Transaction.from(Buffer.from((await result.json() as { transaction: string }).transaction, "base64"));
       expect(tx.instructions).toHaveLength(2);
       const transfer = tx.instructions[1]!;
       expect(transfer.programId.equals(TOKEN)).toBe(true);

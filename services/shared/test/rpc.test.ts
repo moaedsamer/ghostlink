@@ -209,8 +209,8 @@ describe("operator HTTP RPC failover", () => {
     expect(await p.connection.sendRawTransaction(raw, { maxRetries: 0, minContextSlot: 9, preflightCommitment: "confirmed" })).toBe(signature);
     const sent = [bad, good].map(v => v.calls.find(r => r.method === "sendTransaction")!);
     expect(sent[0]).toEqual(sent[1]);
-    expect(sent[0].params[0]).toBe(raw.toString("base64"));
-    expect(sent[0].params[1].minContextSlot).toBe(9);
+    expect(sent[0]!.params[0]).toBe(raw.toString("base64"));
+    expect(sent[0]!.params[1].minContextSlot).toBe(9);
   });
 
   it("returns semantic RPC rejection once, without untrusted text or replay amplification", async () => {

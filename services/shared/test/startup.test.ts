@@ -43,7 +43,7 @@ describe("startup diagnostics", () => {
     expect(error).toBeInstanceOf(StartupError);
     expect(error.message).toMatch(/^KEYPAIR: .*payer\.json is not a valid Solana keypair file/);
     expect(error.message).not.toContain("S3CRET");
-    const secret = Keypair.generate().secretKey, mismatched = Array.from(secret); mismatched[63] ^= 1;
+    const secret = Keypair.generate().secretKey, mismatched = Array.from(secret); mismatched[63] = (mismatched[63] ?? 0) ^ 1;
     const wrong = message(() => readKeypair("KEYPAIR", file("w.json", JSON.stringify(mismatched)))) as Error;
     expect(wrong.message).not.toContain(String(secret[0]) + "," + String(secret[1]) + "," + String(secret[2]));
     expect(readKeypair("KEYPAIR", file("ok.json", JSON.stringify(Array.from(secret)))).secretKey).toEqual(secret);

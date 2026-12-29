@@ -64,7 +64,7 @@ function world(shared = false, reverse = false, intermediate = false) {
     setupInstructions: [], computeBudgetInstructions: [], cleanupInstruction: null, tipInstruction: null, otherInstructions: [],
     swapInstruction: wire(ix), addressesByLookupTableAddress: {} };
   const fetcher = vi.fn(async () => new Response(JSON.stringify(reply), { headers: { "content-type": "application/json" } }));
-  const chain = { getMultipleAccountsInfoAndContext: vi.fn(async (keys: PublicKey[]) => ({ context: { slot: 101 }, value: keys.map(k => bank.get(k.toBase58()) ?? null) })) };
+  const chain = { getMultipleAccountsInfoAndContext: vi.fn(async (keys: PublicKey[], _config?: unknown) => ({ context: { slot: 101 }, value: keys.map(k => bank.get(k.toBase58()) ?? null) })) };
   const options = { apiKey: "test-key-never-log", pools: [{ pool: pool.toBase58(), token0: mint0.toBase58(), token1: mint1.toBase58(), maxTradeFeePpm: 3000 }], slippageBps: 50 };
   const planner = new JupiterPlanner(chain as unknown as RouteChain, options, fetcher);
   return { solver, pocket, input, output, source, destination, pool, config, vault0, vault1, observation, bank, poolData, configData, v,
@@ -118,7 +118,7 @@ describe("reviewed Jupiter Raydium CP adapter", () => {
   it("checks chain owners, mint/freeze/delegate authorities, pool mappings and fee ceiling", async () => {
     const mutations: ((w: ReturnType<typeof world>) => void)[] = [
       w => { w.bank.get(w.pool.toBase58())!.owner = SystemProgram.programId; },
-      w => { w.poolData[0] ^= 1; }, w => { w.poolData[329] = 4; }, w => { w.poolData.set(key().toBytes(), 168); },
+      w => { w.poolData[0] = (w.poolData[0] ?? 0) ^ 1; }, w => { w.poolData[329] = 4; }, w => { w.poolData.set(key().toBytes(), 168); },
       w => { w.configData.writeBigUInt64LE(3001n, 12); }, w => { w.poolData[390] = 1; w.configData.writeBigUInt64LE(501n, 108); },
       w => { w.bank.get(w.input.toBase58())!.data.writeUInt32LE(1, 46); },
       w => { w.bank.get(w.output.toBase58())!.owner = SystemProgram.programId; },

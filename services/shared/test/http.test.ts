@@ -70,7 +70,7 @@ describe("router", () => {
     const req = request(`${url}/body`, { method: "POST", headers: { "content-length": "100", "x-forwarded-for": client }, agent: false });
     req.on("error", () => {}); open.push(req); req.write("{");
     return Promise.race([once(req, "response").then(([response]) => { response.resume(); return response.statusCode as number; }),
-      new Promise<undefined>(resolve => setTimeout(resolve, 150))]);
+      new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), 150))]);
   }
   it("limits unfinished bodies per client and always answers health routes", async () => {
     const router = new Router({ maxInFlight: 4, maxBodiesPerClient: 2, trustProxy: true });

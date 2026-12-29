@@ -68,7 +68,7 @@ async function quoting(maxPriceAgeSecs: number, own: { maxPriceAgeSeconds?: numb
       body: JSON.stringify({ pocket: pocket.toBase58(), nonce: value.nonce.toString(), inMint: input.mint.toBase58(), inMax: inMax.toString(),
         outMint: output.mint.toBase58(), outMin: outMin.toString(), deadlineSlot: "50000", policyHashHex: bytesToHex(value.policyHash), sessionKind: 0,
         sessionKeyHex: bytesToHex(session.publicKey.toBytes()), signatureHex: bytesToHex(ed25519.sign(intentHash(value), session.secretKey.subarray(0, 32))) }) });
-    return { status: response.status, error: (await response.json()).error as string };
+    return { status: response.status, error: (await response.json() as { error: string }).error };
   };
   return { input, output, plan, post };
 }

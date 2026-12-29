@@ -75,7 +75,7 @@ it("reports unhealthy once its journal cannot be used, and runs journal upkeep o
   const server = buildServer({ connection: connection as unknown as Connection, journal, keypair: solver, planner: new MockPlanner(), priceAccounts: {}, upkeepIntervalMs: 20 });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   cleanups.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
-  const { port } = server.address() as { port: number }, health = async () => { const r = await fetch(`http://127.0.0.1:${port}/health`); return [r.status, (await r.json()).ok]; };
+  const { port } = server.address() as { port: number }, health = async () => { const r = await fetch(`http://127.0.0.1:${port}/health`); return [r.status, (await r.json() as { ok: boolean }).ok]; };
   await server.operations.refresh(); await server.operations.refresh();
   expect(await health()).toEqual([200, true]); await vi.waitFor(() => expect(connection.getSlot).toHaveBeenCalledWith("finalized"));
   const other = new DatabaseSync(path); // SQLite abandons the transaction by itself, as it does on a full or failing disk.
