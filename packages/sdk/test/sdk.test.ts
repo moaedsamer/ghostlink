@@ -48,7 +48,7 @@ async function fixtureIdentity() {
   const sBytes = hexToBytes(vectors.identity.sBytes);
   const { secretToField, commitment } = await import("@ghostlink/common");
   const sField = secretToField(sBytes);
-  return { secret: sBytes, sField, commitment: commitment(sField), deterministic: true };
+  return { secret: sBytes, sField, commitment: commitment(sField), deterministic: true, method: "signMessage" as const, withFactor: false };
 }
 
 describe("identity derivation", () => {
@@ -274,7 +274,7 @@ describe("wallet standard facade", () => {
     const appId = deriveAppId(identity.sField, domainHash(vectors.identity.origin));
     const wallet = createGhostLinkWallet({
       login: async () =>
-        ({ appId, appIdBase58: "", proof: null as never, signer: null as never, expirySlot: 0n }),
+        ({ appId, appIdBase58: "", proof: null as never, signer: null as never, expirySlot: 0n, authorizationEpoch: 0n }),
     });
     expect(Object.keys(wallet.features)).toContain("standard:connect");
     expect(Object.keys(wallet.features)).toContain("ghostlink:signIn");

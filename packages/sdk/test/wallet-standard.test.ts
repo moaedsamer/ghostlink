@@ -25,7 +25,7 @@ describe("wallet standard", () => {
     const signer = softwareSession(hexToBytes(vectors.identity.sessionSeed));
     const proof = await proveLogin({ prove: async () => fixture }, loginInputOf(fixture.publicSignals), BigInt(vectors.identity.appId));
     const wallet = createGhostLinkWallet({ login: async () => ({
-      appId: proof.appId, appIdBase58: "", proof, signer, expirySlot: BigInt(vectors.identity.expirySlot),
+      appId: proof.appId, appIdBase58: "", proof, signer, expirySlot: BigInt(vectors.identity.expirySlot), authorizationEpoch: 0n,
     }) });
     const challenge = new Uint8Array(32).fill(19);
     const output = await wallet.features["ghostlink:signIn"].signIn({ challenge });

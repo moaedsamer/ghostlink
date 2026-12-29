@@ -111,7 +111,7 @@ const PROOF = { pi_a: ["1", "2", "1"], pi_b: [["1", "2"], ["3", "4"], ["1", "0"]
 const echoProver: Prover = { prove: async (_circuit, input) => ({ proof: PROOF, publicSignals: SIGNALS.map((n) => String(input[n])) }) };
 
 /** What a correct identity app produces for `origin`, through the real SDK path (forOrigin + authorizeLogin). */
-async function loginFor(origin: string, session: SessionPublicKey, expirySlot = 1_000n, home = new Uint8Array(32)) {
+async function loginFor(origin: string, session: SessionPublicKey, expirySlot = 1_000n, home: Uint8Array = new Uint8Array(32)) {
   const { input } = buildLoginInput({ identity, origin, session, expirySlot, home, witness });
   return { proof: { snarkjsProof: PROOF, publicSignals: SIGNALS.map((n) => String(input[n])) }, expirySlot };
 }

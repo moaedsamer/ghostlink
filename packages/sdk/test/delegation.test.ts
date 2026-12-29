@@ -84,7 +84,7 @@ describe("public bot session authorization", () => {
     const prover = { prove: vi.fn() };
     const client = await GhostLink.init({ cluster: "localnet", indexer: "https://indexer.test", origin: vectors.identity.origin, prover });
     const params = authorizationParams();
-    params.session.key32[0] ^= 1;
+    params.session.key32[0] = (params.session.key32[0] ?? 0) ^ 1;
     await expect(client.authorizeSession(params)).rejects.toThrow(/do not match/);
     expect(prover.prove).not.toHaveBeenCalled();
     expect(() => sessionPublicKey(0, new Uint8Array(64))).toThrow(/32-byte/);

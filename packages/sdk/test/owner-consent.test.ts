@@ -47,7 +47,7 @@ function setup() {
     registry: { walletPubkey: hexToBytes(vectors.identity.walletPubkey), index: Number(fx.private.reg_index), siblings: fx.private.reg_siblings.map(BigInt), root: BigInt(fx.public.registry_root) },
     census: { index: Number(fx.private.cen_index), siblings: fx.private.cen_siblings.map(BigInt), root: BigInt(fx.public.census_root), amount: BigInt(vectors.census.amount), slot: BigInt(vectors.census.slot) },
   };
-  const prover = { prove: vi.fn(async () => structuredClone(fixture)) };
+  const prover = { prove: vi.fn(async (_circuit?: string, _input?: Record<string, unknown>) => structuredClone(fixture)) };
   const params = { identity, witness, prover, minSlot: BigInt(fx.public.min_slot),
     claim: { kind: "holdsAtLeast" as const, mint: hexToBytes(vectors.census.mint), amount: BigInt(fx.public.threshold), maxAgeSlots: 9000n } };
   return { manifest, registry, controller, readChainContext, readAuthorizationEpoch, expected, status, params,

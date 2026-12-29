@@ -31,7 +31,7 @@ it("rejects expired, ambiguous, malformed and non-human launch credentials", () 
     { auth_date: String(now - 301) }, { auth_date: String(now + 31) }, { auth_date: "01700000000" },
     { user: JSON.stringify({ id: 2 ** 52 }) }, { user: JSON.stringify({ id: 10, is_bot: true }) },
     { query_id: "line\nuser=forged" },
-  ]) expect(() => verify(signed(fields).toString())).toThrow();
+  ] as Record<string, string>[]) expect(() => verify(signed(fields).toString())).toThrow();
   const raw = signed().toString();
   for (const malformed of [raw + "&user=%7B%7D", raw + "&x=%FF", raw + "&x=%", raw + "&x=" + "x".repeat(16_384)]) {
     expect(() => verify(malformed)).toThrow();

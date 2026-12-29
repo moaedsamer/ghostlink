@@ -9,14 +9,14 @@ const operation = () => prepareRelayerOperation("/snapshot", { wallet: "wallet",
 describe("recoverable relayer operations", () => {
   it("snapshots the exact submitted operation before a network failure or caller mutation", async () => {
     const original = operation(); let reject!: (error: Error) => void;
-    const transport = vi.fn(() => new Promise<Response>((_resolve, fail) => { reject = fail; }));
+    const transport = vi.fn((_input: string | URL | Request, _init?: RequestInit) => new Promise<Response>((_resolve, fail) => { reject = fail; }));
     const pending = new RelayerClient("https://relayer.test", transport).submit(original);
     original.request.holding = "different"; original.requestIdHex = "02".repeat(32);
     reject(new Error("SYNTHETIC_PROVIDER_SECRET"));
     const error = await pending.catch(error => error);
     expect(error).toBeInstanceOf(RelayerOperationPendingError);
     expect(error.operation).toEqual(operation()); expect(error.message).not.toContain("SYNTHETIC_PROVIDER_SECRET");
-    expect(JSON.parse(transport.mock.calls[0]![1].body as string).requestIdHex).toBe(id);
+    expect(JSON.parse(transport.mock.calls[0]![1]!.body as string).requestIdHex).toBe(id);
   });
   it("refuses mutation before sending and preserves recovery data after invalid or substituted receipts", async () => {
     const send = vi.fn(async () => Response.json({ requestIdHex: "02".repeat(32), state: "confirmed", signature: "1".repeat(64), slot: 50, confirmationStatus: "confirmed" }));
@@ -83,7 +83,7 @@ describe("relayer errors and settlement", () => {
       Response.json({ requestIdHex: id, state: "pending", signature: "1".repeat(64) }),
       Response.json({ requestIdHex: id, state: "pending", signature: "1".repeat(64) }, { status: 202 }),
       Response.json(confirmed)];
-    const send = vi.fn(async () => replies.shift()!);
+    const send = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => replies.shift()!);
     const client = new RelayerClient("https://relayer.test", send);
     expect(await client.settle(operation(), { pollMs: 1 })).toMatchObject({ state: "confirmed" });
     const posts = send.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
