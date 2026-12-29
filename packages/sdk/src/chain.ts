@@ -18,7 +18,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import bs58 from "bs58";
 import {
-  POCKET_ACCOUNT_SIZE, ROOT_HISTORY_SIZE, TIMELOCK_MIN_SLOTS, TREE_DEPTH, assertSecureUrl, requestJson, type Policy,
+  POCKET_ACCOUNT_SIZE, ROOT_HISTORY_SIZE, TIMELOCK_MIN_SLOTS, TREE_DEPTH, assertSecureUrl, requestJson, type ClusterClock, type Policy,
 } from "@ghostlink/common";
 import { unboundFetch } from "./transport.js";
 
@@ -141,6 +141,40 @@ export interface PendingChange {
   proposedSlot: bigint;
 }
 
+/** Fixed entries in the speculative ledger (programs/pocket/src/speculative.rs MAX_POSITIONS). */
+export const POCKET_POSITIONS = 8;
+/** programs/pocket/src/window.rs: hourly buckets of the cluster clock, the current hour plus the 24 before it. */
+export const ROLLING_WINDOW_BUCKETS = 25;
+export const ROLLING_WINDOW_BUCKET_SECS = 3_600n;
+
+/** A rolling daily spending window: bucket `b`'s total sits at `amounts[b % 25]`. */
+export interface RollingWindowState {
+  latestBucket: bigint;
+  amounts: bigint[];
+}
+
+/** Everything a window counts at the cluster's time, matching RollingWindow::total on chain. */
+export function rollingWindowTotal(window: RollingWindowState, clock: Pick<ClusterClock, "unixTimestamp">): bigint {
+  const buckets = BigInt(ROLLING_WINDOW_BUCKETS);
+  if (window.amounts.length !== ROLLING_WINDOW_BUCKETS) throw new Error("invalid rolling window");
+  const amounts = [...window.amounts];
+  const bucket = clock.unixTimestamp / ROLLING_WINDOW_BUCKET_SECS;
+  if (bucket > window.latestBucket) {
+    if (bucket - window.latestBucket >= buckets) amounts.fill(0n);
+    else for (let b = window.latestBucket + 1n; b <= bucket; b++) amounts[Number(b % buckets)] = 0n;
+  }
+  return amounts.reduce((sum, amount) => sum + amount, 0n);
+}
+
+/** One open position in an unpriced token tracked by the pocket's speculative ledger. */
+export interface SpeculativePosition {
+  mint: Uint8Array;
+  baseMint: Uint8Array;
+  tokenAccount: Uint8Array;
+  quantity: bigint;
+  costUsdE6: bigint;
+}
+
 /** The PocketV4 fields owner software needs. */
 export interface PocketState {
   appId: Uint8Array;
@@ -155,19 +189,25 @@ export interface PocketState {
   authorizationEpoch: bigint;
   policy: Policy;
   pending?: PendingChange;
+  /** Priced spending (USD e6) against the daily cap. */
+  spending: RollingWindowState;
   /** Every new session must expire after this slot (the replay guard). */
   maxSessionExpirySlot: bigint;
   /** Raised by every sweep a session key signed; the next such signature binds it. */
   sessionSweepNonce: bigint;
   /** How many changes were ever proposed. The next one gets this number as its id, and a propose proof binds it. */
   changeCount: bigint;
+  /** Speculative acquisition spending (USD e6) against the daily buy cap. */
+  speculativeBuys: RollingWindowState;
+  /** Open positions in unpriced tokens; empty ledger entries are omitted. */
+  speculativePositions: SpeculativePosition[];
 }
 
 /** Discriminator plus PocketV4::INIT_SPACE (programs/pocket). Any other size is a layout this SDK does not know. */
 export { POCKET_ACCOUNT_SIZE };
 const POCKET_DISCRIMINATOR = sha256(new TextEncoder().encode("account:PocketV4")).subarray(0, 8);
-/** Spending window (latest bucket + 25 buckets), nonce bitmap, bump. */
-const BEFORE_MAX_EXPIRY = 8 + 25 * 8 + 256 + 1;
+/** Nonce bitmap (256 bytes) plus bump (1 byte). */
+const NONCE_BITMAP_AND_BUMP = 256 + 1;
 
 /**
  * Decodes a PocketV4 account. Check that the account is owned by the
@@ -223,10 +263,23 @@ export function decodePocketAccount(data: Uint8Array): PocketState {
     const id = int(8), executableAt = BigInt.asIntN(64, int(8)), proposedSlot = int(8);
     pending = { id, change, borsh, executableAt, executableFromSlot: proposedSlot + TIMELOCK_MIN_SLOTS, proposedSlot };
   } else if (hasPending !== 0) throw new Error("invalid PocketV4 pending flag");
-  take(BEFORE_MAX_EXPIRY);
+  const rollingWindow = (): RollingWindowState => ({
+    latestBucket: int(8),
+    amounts: Array.from({ length: ROLLING_WINDOW_BUCKETS }, () => int(8)),
+  });
+  const spending = rollingWindow();
+  take(NONCE_BITMAP_AND_BUMP);
   const maxSessionExpirySlot = int(8);
   int(8); // nonce base
   const sessionSweepNonce = int(8), changeCount = int(8);
+  const speculativeBuys = rollingWindow();
+  const speculativePositions: SpeculativePosition[] = Array.from({ length: POCKET_POSITIONS }, () => ({
+    mint: take(32),
+    baseMint: take(32),
+    tokenAccount: take(32),
+    quantity: int(8),
+    costUsdE6: int(8),
+  })).filter((p) => p.quantity > 0n);
   return { appId, domainHash, home, sessionKind, sessionKey, sessionExpirySlot, authorizationEpoch, policy: current, pending,
-    maxSessionExpirySlot, sessionSweepNonce, changeCount };
+    spending, maxSessionExpirySlot, sessionSweepNonce, changeCount, speculativeBuys, speculativePositions };
 }
