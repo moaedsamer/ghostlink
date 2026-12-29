@@ -1,0 +1,24 @@
+{
+  "name": "@ghostlink/example-node-login",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plain Node.js backend example for Continue with GhostLink: nonce, verify, HttpOnly session cookie, /api/me, and sign-out.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ghostlink/common": "workspace:*",
+    "@ghostlink/sdk": "workspace:*",
+    "@ghostlink/verify": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "tsx": "^4.23.16",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
+  }
+}
